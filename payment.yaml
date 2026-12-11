@@ -1,0 +1,65 @@
+- name: configuring payment
+  hosts: payment
+  become: yes
+  tasks:
+  - name: Installing Python package
+    ansible.builtin.package:  
+      name: python3
+      state: present
+
+  - name: creating system user
+    ansible.builtin.user:
+      user: roboshop
+      system: true
+      home: /app
+      shell: /sbin/nologin
+      comment: "roboshop system user"
+
+  - name: Deleting the existing app directory
+    ansible.builtin.file:
+      path: /app
+      state: absent
+
+  - name: creating app directory
+    ansible.builtin.file:
+      path: /app
+      state: directory
+
+  - name: Deleting existing content in /tmp
+    ansible.builtin.file:
+      path: /tmp/payment.zip
+      state: absent
+
+  - name: downloading the new code
+    ansible.builtin.get_url:  
+      url: https://roboshop-artifacts.s3.amazonaws.com/payment-v3.zip 
+      dest: /tmp/payment.zip
+
+  - name: Unzipping the code to app directory 
+    ansible.builtin.unarchieve:
+      src: /tmp/payment.zip
+      dest: /app
+      remote_src: yes
+
+  - name: Download the dependencies
+    ansible.builtin.pip:
+      requirements: requirements.txt
+      executable: pip3.9
+    args:
+      chdir: /app
+
+  - name: Copy the service file
+    ansible.builtin.template:
+      src: payment.service
+      dest: /etc/systemd/system/payment.service
+
+  - name: Reload the system
+    ansible.builtin.systemd_service:
+      daemon_reload: true
+
+  - name: Enable and start the server
+    ansible.builtin.service:
+      name: python3
+      enbled: yes
+      state: started
+      
